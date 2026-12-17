@@ -282,6 +282,7 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
                     "Laporan" -> if (owner(frame)) show(::reportPage)
                     "Printer & Toko" -> printerDialog(frame)
                     "THR" -> show(::thrPage)
+                    "Arsip" -> if (owner(frame)) show(::archivePage)
                     "Cek Stok" -> show { stockPage(false) }
                     "Stok Menipis" -> show { stockPage(true) }
                     "Poin & Diskon" -> if (owner(frame)) loyaltyDialog(frame)

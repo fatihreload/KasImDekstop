@@ -1,6 +1,7 @@
 import com.printerstruk.app.printer.*
 import com.printerstruk.app.product.*
 import com.printerstruk.app.receipt.*
+import com.printerstruk.app.sales.*
 import java.awt.*
 import java.io.File
 import java.text.SimpleDateFormat
@@ -61,6 +62,15 @@ fun printerDialog(parent: Component) {
 }
 fun paper() = Paper.values()[settings.getProperty("paper", "0").toInt()]
 
+fun printSafely(parent: Component, data: ByteArray) {
+    try { send(data) } catch (e: Exception) { info(parent, "Gagal mencetak: ${e.message}") }
+}
+fun receipt(data: ReceiptData): ByteArray {
+    val b = EscPosBuilder().init()
+    ReceiptFormatter.format(data, paper().columns).forEach { b.align(it.align).bold(it.bold).size(it.size).line(it.text) }
+    return b.feed(4).build()
+}
+
 fun productPage(): JPanel {
     val model = tableModel("Nama", "Harga", "Modal", "Barcode", "Stok")
     val table = JTable(model)
@@ -117,6 +127,9 @@ fun salePage(): JPanel {
     val paid = JTextField(12)
     val total = JLabel("Total: Rp 0").apply { font = font.deriveFont(Font.BOLD, 24f) }
     var last: ByteArray? = null
+    val people = customers()
+    val who = JComboBox((listOf("Umum") + people.map { it.name }).toTypedArray())
+    val method = JComboBox(PayMethod.ALL.map { PayMethod.label(it) }.toTypedArray())
     fun refresh() {
         model.rowCount = 0
         cart.forEach { model.addRow(arrayOf(it.name, it.qty, rp(it.price), rp(it.subtotal))) }
@@ -151,30 +164,27 @@ fun salePage(): JPanel {
         input.text = ""
         refresh()
     }
-    fun print(data: ByteArray) = try { send(data) } catch (e: Exception) { info(table, "Gagal mencetak: ${e.message}") }
     fun pay() {
         if (cart.isEmpty()) return info(table, "Keranjang masih kosong.")
         val sum = cart.sumOf { it.subtotal }
         val money = paid.text.trim().ifEmpty { sum.toString() }.toLongOrNull()
         if (money == null || money < sum) return info(table, "Uang dibayar kurang atau bukan angka.")
         val now = Date()
-        val data = ReceiptData(settings.getProperty("store", "Toko Saya"), "", "", cart.toList(), money, "Terima kasih",
-            SimpleDateFormat("dd/MM/yyyy HH:mm").format(now), SimpleDateFormat("yyMMddHHmmss").format(now))
-        File(dir, "penjualan-desktop.tsv").appendText(cart.joinToString("") { "${data.receiptNo}\t${it.productId}\t${it.name}\t${it.qty}\t${it.price}\t${it.cost}\t${it.subtotal}\n" })
+        val c = people.getOrNull(who.selectedIndex - 1)
+        val sale = sales.add(Sale(now.time, now.time, SimpleDateFormat("yyMMddHHmmss").format(now), "", money, cart.toList(),
+            c?.id ?: 0L, c?.name ?: "", method = PayMethod.ALL[method.selectedIndex]))
         saveProducts(products.map { p ->
             val sold = cart.filter { it.productId == p.id }.sumOf { it.qty * it.unitQty }
             if (p.trackStock && sold > 0) p.copy(stock = (p.stock - sold).coerceAtLeast(0)) else p
         })
-        val b = EscPosBuilder().init()
-        ReceiptFormatter.format(data, paper().columns).forEach { b.align(it.align).bold(it.bold).size(it.size).line(it.text) }
-        last = b.feed(4).build()
+        last = receiptBytes(sale)
         cart.clear(); paid.text = ""; refresh()
         info(table, "Transaksi tersimpan. Kembalian: " + rp(money - sum))
-        print(last!!)
+        printSafely(table, last!!)
     }
     input.addActionListener { add() }
     return JPanel(BorderLayout()).apply {
-        add(row(JLabel("Scan barcode / nama produk, lalu Enter"), input), BorderLayout.NORTH)
+        add(row(JLabel("Scan barcode / nama produk, lalu Enter"), input, JLabel("Pelanggan"), who, JLabel("Cara bayar"), method), BorderLayout.NORTH)
         add(JScrollPane(table))
         add(row(total, JLabel("Dibayar"), paid, button("Bayar & Cetak") { pay() },
             button("Ubah jumlah") {
@@ -184,7 +194,7 @@ fun salePage(): JPanel {
                     refresh()
                 }
             },
-            button("Cetak ulang") { last?.let { print(it) } }), BorderLayout.SOUTH)
+            button("Cetak ulang") { last?.let { printSafely(table, it) } }), BorderLayout.SOUTH)
     }
 }
 
@@ -223,6 +233,10 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
                 when (title) {
                     "Transaksi" -> show(::salePage)
                     "Produk" -> show(::productPage)
+                    "Pelanggan" -> show(::customerPage)
+                    "Hutang" -> show(::debtPage)
+                    "Riwayat" -> show(::historyPage)
+                    "Laporan" -> show(::reportPage)
                     "Printer & Toko" -> printerDialog(frame)
                     else -> info(frame, "$title dibuat pada tahap berikutnya.")
                 }

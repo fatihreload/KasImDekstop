@@ -139,7 +139,8 @@ fun reportPage(): JPanel {
 }
 
 fun receiptBytes(s: Sale): ByteArray = receipt(ReceiptData(settings.getProperty("store", "Toko Saya"), "", "", s.items, s.paid,
-    "Terima kasih", day(s.time), s.receiptNo, customer = s.customerName, method = s.method, creditPaid = s.share?.takeIf { !it.installment }?.cashIn))
+    "Terima kasih", day(s.time), s.receiptNo, customer = s.customerName, discount = s.discount, discountLabel = s.discountLabel,
+    pointsUsed = s.pointsUsed, pointsValue = s.pointsValue, pointsEarned = s.pointsEarned, method = s.method, creditPaid = s.share?.takeIf { !it.installment }?.cashIn))
 
 fun expensePage(): JPanel {
     val store = ExpenseStore(dir)

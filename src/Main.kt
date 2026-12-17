@@ -1,4 +1,5 @@
 import com.printerstruk.app.debt.Debt
+import com.printerstruk.app.loyalty.*
 import com.printerstruk.app.printer.*
 import com.printerstruk.app.product.*
 import com.printerstruk.app.receipt.*
@@ -133,6 +134,10 @@ fun salePage(): JPanel {
     val paid = JTextField(12)
     val total = JLabel("Total: Rp 0").apply { font = font.deriveFont(Font.BOLD, 24f) }
     var last: ByteArray? = null
+    val loyalty = LoyaltyStore(dir)
+    val rules = loyalty.load()
+    val discount = JComboBox((listOf("Tanpa diskon") + rules.discounts.filter { rules.discountEnabled }.map { it.label(::rp) }).toTypedArray())
+    val points = JTextField(5)
     val people = customers()
     val who = JComboBox((listOf("Umum") + people.map { it.name }).toTypedArray())
     val method = JComboBox(PayMethod.ALL.map { PayMethod.label(it) }.toTypedArray())
@@ -172,7 +177,16 @@ fun salePage(): JPanel {
     }
     fun pay(credit: Boolean = false) {
         if (cart.isEmpty()) return info(table, "Keranjang masih kosong.")
-        val sum = cart.sumOf { it.subtotal }
+        val gross = cart.sumOf { it.subtotal }
+        val member = people.getOrNull(who.selectedIndex - 1)
+        val want = points.text.trim().ifEmpty { "0" }.toIntOrNull() ?: return info(table, "Poin harus angka.")
+        val balance = LoyaltyCalc.balance(member?.id ?: 0L, sales.all(), loyalty.adjustments())
+        val price = LoyaltyCalc.price(gross, rules.discounts.filter { rules.discountEnabled }.getOrNull(discount.selectedIndex - 1),
+            want, balance, member != null, rules, ::rp)
+        if (want > 0 && price.pointsUsed != want)
+            return info(table, "Poin tidak bisa dipakai. Saldo $balance, minimal ${rules.minRedeem}, maksimal ${LoyaltyCalc.maxUsable(balance, gross - price.discount, rules)}.")
+        val sum = price.total
+        if (price.hasAdjustment && !ask(table, "Total", "Belanja ${rp(gross)}, potongan ${rp(gross - sum)}", "Total bayar: ${rp(sum)}")) return
         val money = paid.text.trim().ifEmpty { if (credit) "0" else sum.toString() }.toLongOrNull()
         val c = people.getOrNull(who.selectedIndex - 1)
         val due = JTextField()
@@ -184,7 +198,8 @@ fun salePage(): JPanel {
         } else if (money == null || money < sum) return info(table, "Uang dibayar kurang atau bukan angka.")
         val now = Date()
         var sale = sales.add(Sale(now.time, now.time, SimpleDateFormat("yyMMddHHmmss").format(now), "", if (credit) null else money, cart.toList(),
-            c?.id ?: 0L, c?.name ?: "", method = PayMethod.ALL[method.selectedIndex]))
+            c?.id ?: 0L, c?.name ?: "", price.discount, price.discountLabel, price.pointsUsed, price.pointsValue, price.pointsEarned,
+            method = PayMethod.ALL[method.selectedIndex]))
         saveProducts(products.map { p ->
             val sold = cart.filter { it.productId == p.id }.sumOf { it.qty * it.unitQty }
             if (p.trackStock && sold > 0) p.copy(stock = (p.stock - sold).coerceAtLeast(0)) else p
@@ -197,7 +212,7 @@ fun salePage(): JPanel {
             info(table, "Penjualan tersimpan, tetapi hutang gagal dicatat: ${e.message}. Catat manual di menu Hutang.")
         }
         last = receiptBytes(sale)
-        cart.clear(); paid.text = ""; refresh()
+        cart.clear(); paid.text = ""; points.text = ""; refresh()
         info(table, if (credit) "Tersimpan. Sisa hutang: " + rp(sum - money) else "Transaksi tersimpan. Kembalian: " + rp(money - sum))
         printSafely(table, last!!)
     }
@@ -205,7 +220,7 @@ fun salePage(): JPanel {
     return JPanel(BorderLayout()).apply {
         add(row(JLabel("Scan barcode / nama produk, lalu Enter"), input, JLabel("Pelanggan"), who, JLabel("Cara bayar"), method), BorderLayout.NORTH)
         add(JScrollPane(table))
-        add(row(total, JLabel("Dibayar"), paid, button("Bayar & Cetak") { pay() }, button("Hutang / Cicilan") { pay(true) },
+        add(JPanel(GridLayout(2, 1)).apply { add(row(total, JLabel("Diskon"), discount, JLabel("Pakai poin"), points, JLabel("Dibayar"), paid)); add(row( button("Bayar & Cetak") { pay() }, button("Hutang / Cicilan") { pay(true) },
             button("Ubah jumlah") {
                 val i = table.selectedRow
                 if (i >= 0) JOptionPane.showInputDialog(table, "Jumlah (0 = hapus)", cart[i].qty)?.toIntOrNull()?.let {
@@ -213,7 +228,7 @@ fun salePage(): JPanel {
                     refresh()
                 }
             },
-            button("Cetak ulang") { last?.let { printSafely(table, it) } }), BorderLayout.SOUTH)
+            button("Cetak ulang") { last?.let { printSafely(table, it) } })) }, BorderLayout.SOUTH)
     }
 }
 
@@ -236,7 +251,7 @@ fun main() = SwingUtilities.invokeLater {
 fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
     val tiles = listOf("Transaksi" to "transaction", "Produk" to "product", "Pelanggan" to "customer", "Hutang" to "debt",
         "Scan Struk Pembelian" to "scan", "Arsip" to "archive_new", "Backup & Restore" to "backup", "Laporan" to "report",
-        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print")
+        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print")
     val grid = JPanel(GridLayout(0, 4, 14, 14)).apply { background = bg; border = BorderFactory.createEmptyBorder(20, 20, 20, 20) }
     tiles.forEach { (title, icon) ->
         val image = App::class.java.getResource(if (icon == "cash") "/more3d_cash.png" else "/home3d_$icon.png")?.let {
@@ -258,6 +273,8 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
                     "Laporan" -> show(::reportPage)
                     "Printer & Toko" -> printerDialog(frame)
                     "THR" -> show(::thrPage)
+                    "Poin & Diskon" -> loyaltyDialog(frame)
+                    "QR / Barcode" -> codeDialog(frame)
                     "Pengeluaran Toko" -> show(::expensePage)
                     "Cetak Teks" -> show(::textPage)
                     "Backup & Restore" -> backupDialog(frame)

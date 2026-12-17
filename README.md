@@ -1,4 +1,4 @@
-# KasIm Desktop (tahap 4)
+# KasIm Desktop (tahap 5)
 
 1. Unggah seluruh isi folder ini (termasuk folder .github) ke repo GitHub baru.
 2. Buka tab Actions, tunggu "Build Windows" selesai, lalu unduh artifact KasIm-Windows.

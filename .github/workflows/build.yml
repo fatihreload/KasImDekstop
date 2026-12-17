@@ -10,7 +10,7 @@ jobs:
       - shell: bash
         run: |
           curl -sSL -o k.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
-          unzip -q k.zip
+          7z x k.zip > /dev/null
           mkdir -p input
           ./kotlinc/bin/kotlinc src -include-runtime -d input/KasIm.jar
           jar uf input/KasIm.jar -C res .

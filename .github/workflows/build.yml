@@ -1,0 +1,19 @@
+name: Build Windows
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - shell: bash
+        run: |
+          curl -sSL -o k.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
+          unzip -q k.zip
+          mkdir -p input
+          ./kotlinc/bin/kotlinc src -include-runtime -d input/KasIm.jar
+          jar uf input/KasIm.jar -C res .
+          jpackage --type app-image --name KasIm --input input --main-jar KasIm.jar --main-class MainKt --dest out
+      - uses: actions/upload-artifact@v4
+        with: { name: KasIm-Windows, path: out }

@@ -105,6 +105,8 @@ fun textPage(): JPanel {
     }
 }
 
+private val photoName = Regex("\\d+\\.jpg")
+
 private val dataNames = listOf("products.tsv", "customers.tsv", "sales.txt", "debts.tsv", "thr_jenis.tsv", "thr_penerima.tsv", "expenses.tsv", "loyalty_settings.tsv", "point_adjust.tsv")
     .flatMap { listOf(it, "eceran_$it") }
 
@@ -113,18 +115,30 @@ fun writeBackup(target: File) = ZipOutputStream(target.outputStream()).use { zip
         zip.putNextEntry(ZipEntry("files/${it.name}"))
         it.inputStream().use { input -> input.copyTo(zip) }
     }
+    imageDir.listFiles()?.filter { it.name.matches(photoName) }?.forEach {
+        zip.putNextEntry(ZipEntry("files/product_images/${it.name}"))
+        it.inputStream().use { input -> input.copyTo(zip) }
+    }
 }
 
 /** Menerima backup APK maupun desktop. Hanya file data yang dikenal yang diambil. */
 fun restoreBackup(source: File): Int {
     val found = mutableMapOf<String, ByteArray>()
+    val photos = mutableMapOf<String, ByteArray>()
     ZipFile(source).use { zip ->
+        // Hanya nama angka.jpg yang diterima, jadi isi ZIP tidak bisa menulis ke luar folder.
+        zip.entries().asSequence().filter { it.name.startsWith("files/product_images/") }.forEach {
+            val name = it.name.removePrefix("files/product_images/")
+            if (name.matches(photoName)) photos[name] = zip.getInputStream(it).readBytes()
+        }
         dataNames.forEach { name -> zip.getEntry("files/$name")?.let { found[name] = zip.getInputStream(it).readBytes() } }
     }
     require(found.isNotEmpty()) { "Tidak ada data KasIm di file ini." }
     writeBackup(File(dir, "sebelum-restore-${System.currentTimeMillis()}.zip"))
     dataNames.forEach { File(dir, it).delete() }
     found.forEach { (name, bytes) -> File(dir, name).writeBytes(bytes) }
+    imageDir.listFiles()?.filter { it.name.matches(photoName) }?.forEach { it.delete() }
+    photos.forEach { (name, bytes) -> File(imageDir, name).writeBytes(bytes) }
     products = loadProducts()
     return found.size
 }

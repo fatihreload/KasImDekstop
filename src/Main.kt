@@ -79,14 +79,17 @@ fun receipt(data: ReceiptData): ByteArray {
 }
 
 fun productPage(): JPanel {
-    val model = tableModel("Nama", "Harga", "Modal", "Barcode", "Stok")
-    val table = JTable(model)
+    val model = object : DefaultTableModel(arrayOf("Nama", "Harga", "Modal", "Barcode", "Stok", "Foto"), 0) {
+        override fun isCellEditable(r: Int, c: Int) = false
+        override fun getColumnClass(c: Int): Class<*> = if (c == 5) Icon::class.java else Any::class.java
+    }
+    val table = JTable(model).apply { rowHeight = 52 }
     val search = JTextField(25)
     var shown = emptyList<Product>()
     fun refresh() {
         shown = products.filter { it.name.contains(search.text, true) || it.barcode.contains(search.text) }
         model.rowCount = 0
-        shown.forEach { model.addRow(arrayOf(it.name, rp(it.price), rp(it.cost), it.barcode, if (it.trackStock) it.stock else "-")) }
+        shown.forEach { model.addRow(arrayOf(it.name, rp(it.price), rp(it.cost), it.barcode, if (it.trackStock) it.stock else "-", thumbnail(it.id))) }
     }
     fun edit(old: Product?) {
         val name = JTextField(old?.name ?: "")
@@ -120,8 +123,17 @@ fun productPage(): JPanel {
                 val p = shown.getOrNull(table.selectedRow) ?: return@button
                 if (!owner(table)) return@button
                 if (JOptionPane.showConfirmDialog(table, "Hapus ${p.name}?", "Hapus", JOptionPane.YES_NO_OPTION) == 0) {
-                    saveProducts(products.filter { it.id != p.id }); refresh()
+                    saveProducts(products.filter { it.id != p.id }); photoFile(p.id).delete(); refresh()
                 }
+            }, button("Pilih Foto") {
+                val p = shown.getOrNull(table.selectedRow) ?: return@button info(table, "Pilih produk dulu.")
+                if (owner(table)) { choosePhoto(table, p.id); refresh() }
+            }, button("Putar Foto") {
+                val p = shown.getOrNull(table.selectedRow) ?: return@button
+                if (owner(table)) { runCatching { rotatePhoto(p.id) }.onFailure { info(table, "Gagal memutar foto.") }; refresh() }
+            }, button("Hapus Foto") {
+                val p = shown.getOrNull(table.selectedRow) ?: return@button
+                if (owner(table) && ask(table, "Hapus Foto", "Hapus foto ${p.name}?")) { photoFile(p.id).delete(); refresh() }
             }), BorderLayout.NORTH)
         add(JScrollPane(table))
     }

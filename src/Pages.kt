@@ -1,5 +1,6 @@
 import com.printerstruk.app.customer.*
 import com.printerstruk.app.debt.*
+import com.printerstruk.app.management.ExpenseStore
 import com.printerstruk.app.receipt.*
 import com.printerstruk.app.sales.*
 import com.printerstruk.app.store.StoreType
@@ -100,8 +101,8 @@ fun debtPage(): JPanel {
 fun historyPage(): JPanel {
     val model = tableModel("Waktu", "No. Struk", "Pelanggan", "Barang", "Total", "Bayar")
     val table = JTable(model)
-    val shown = sales.all().sortedByDescending { it.time }
-    shown.forEach { model.addRow(arrayOf(day(it.time), it.receiptNo, it.customerName, it.qty, rp(it.total), PayMethod.label(it.method))) }
+    val shown = CreditSales.expand(sales.all(), debts.all()).sortedByDescending { it.time }
+    shown.forEach { model.addRow(arrayOf(day(it.time), it.receiptNo, it.customerName, it.qty, rp(it.total), if (it.isInstallment) "Angsuran ${rp(it.cashIn)}" else if (it.isCredit) "Hutang, DP ${rp(it.cashIn)}" else PayMethod.label(it.method))) }
     fun selected() = shown.getOrNull(table.selectedRow)
     return page(table, button("Rincian") {
         val s = selected() ?: return@button
@@ -118,13 +119,16 @@ fun reportPage(): JPanel {
     fun refresh() {
         val format = SimpleDateFormat(listOf("yyyyMMdd", "yyyyMM", "")[period.selectedIndex])
         fun inPeriod(time: Long) = period.selectedIndex == 2 || format.format(Date(time)) == format.format(Date())
-        val list = sales.all().filter { inPeriod(it.time) }
+        val list = CreditSales.expand(sales.all(), debts.all()).filter { inPeriod(it.time) }
+        val spent = ExpenseStore(dir).all().filter { inPeriod(it.time) }.sumOf { it.amount }
         val all = debts.all()
         area.text = """
-            Transaksi        : ${list.size}
+            Transaksi        : ${list.count { !it.isInstallment }}
             Omzet            : ${rp(list.sumOf { it.salesRevenue })}
             Modal            : ${rp(list.sumOf { it.salesCost })}
             Laba             : ${rp(list.sumOf { it.salesProfit })}
+            Pengeluaran      : ${rp(spent)}
+            Laba bersih      : ${rp(list.sumOf { it.salesProfit } - spent)}
             Bayar hutang     : ${rp(all.flatMap { it.payments }.filter { inPeriod(it.time) }.sumOf { it.amount })}
             Sisa piutang     : ${rp(all.sumOf { it.remaining })}
         """.trimIndent() + if (list.any { it.hasUnknownCost }) "\n\nSebagian barang belum punya modal; laba hanya dari barang bermodal." else ""
@@ -135,4 +139,29 @@ fun reportPage(): JPanel {
 }
 
 fun receiptBytes(s: Sale): ByteArray = receipt(ReceiptData(settings.getProperty("store", "Toko Saya"), "", "", s.items, s.paid,
-    "Terima kasih", day(s.time), s.receiptNo, customer = s.customerName, method = s.method))
+    "Terima kasih", day(s.time), s.receiptNo, customer = s.customerName, method = s.method, creditPaid = s.share?.takeIf { !it.installment }?.cashIn))
+
+fun expensePage(): JPanel {
+    val store = ExpenseStore(dir)
+    val model = tableModel("Waktu", "Kategori", "Catatan", "Nominal")
+    val table = JTable(model)
+    var shown = store.all()
+    fun refresh() {
+        shown = store.all().sortedByDescending { it.time }
+        model.rowCount = 0
+        shown.forEach { model.addRow(arrayOf(day(it.time), it.category, it.note, rp(it.amount))) }
+    }
+    refresh()
+    return page(table, button("Tambah") {
+        val category = JTextField("Operasional")
+        val note = JTextField()
+        val amount = JTextField()
+        if (!ask(table, "Pengeluaran", "Kategori", category, "Catatan", note, "Nominal", amount)) return@button
+        val value = amount.text.trim().toLongOrNull()?.takeIf { it > 0 } ?: return@button info(table, "Nominal harus angka.")
+        store.add(category.text, note.text, value)
+        refresh()
+    }, button("Hapus") {
+        val e = shown.getOrNull(table.selectedRow) ?: return@button
+        if (ask(table, "Hapus", "Hapus pengeluaran ${rp(e.amount)}?")) { store.delete(e.id); refresh() }
+    })
+}

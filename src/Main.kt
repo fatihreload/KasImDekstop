@@ -1,3 +1,4 @@
+import com.printerstruk.app.debt.Debt
 import com.printerstruk.app.printer.*
 import com.printerstruk.app.product.*
 import com.printerstruk.app.receipt.*
@@ -169,29 +170,42 @@ fun salePage(): JPanel {
         input.text = ""
         refresh()
     }
-    fun pay() {
+    fun pay(credit: Boolean = false) {
         if (cart.isEmpty()) return info(table, "Keranjang masih kosong.")
         val sum = cart.sumOf { it.subtotal }
-        val money = paid.text.trim().ifEmpty { sum.toString() }.toLongOrNull()
-        if (money == null || money < sum) return info(table, "Uang dibayar kurang atau bukan angka.")
-        val now = Date()
+        val money = paid.text.trim().ifEmpty { if (credit) "0" else sum.toString() }.toLongOrNull()
         val c = people.getOrNull(who.selectedIndex - 1)
-        val sale = sales.add(Sale(now.time, now.time, SimpleDateFormat("yyMMddHHmmss").format(now), "", money, cart.toList(),
+        val due = JTextField()
+        if (credit) {
+            // Kolom Dibayar menjadi pembayaran awal (DP).
+            if (c == null) return info(table, "Pilih pelanggan untuk transaksi hutang.")
+            if (money == null || money < 0 || money >= sum) return info(table, "DP harus 0 sampai kurang dari total.")
+            if (!ask(table, "Hutang / Cicilan", "${c.name} - total ${rp(sum)}, DP ${rp(money)}", "Jatuh tempo (opsional)", due)) return
+        } else if (money == null || money < sum) return info(table, "Uang dibayar kurang atau bukan angka.")
+        val now = Date()
+        var sale = sales.add(Sale(now.time, now.time, SimpleDateFormat("yyMMddHHmmss").format(now), "", if (credit) null else money, cart.toList(),
             c?.id ?: 0L, c?.name ?: "", method = PayMethod.ALL[method.selectedIndex]))
         saveProducts(products.map { p ->
             val sold = cart.filter { it.productId == p.id }.sumOf { it.qty * it.unitQty }
             if (p.trackStock && sold > 0) p.copy(stock = (p.stock - sold).coerceAtLeast(0)) else p
         })
+        if (credit && c != null) try {
+            val debt = debts.add(Debt(0, c.id, c.name, CreditSales.debtTitle(sale.receiptNo), sum, sale.time, due.text.trim(), customerPhone = c.phone))
+            if (money > 0) debts.addPayment(debt.id, money, "${CreditSales.DP_NOTE_PREFIX} ${sale.receiptNo}", sale.method)
+            sale = CreditSales.expand(listOf(sale), debts.all()).first()
+        } catch (e: Exception) {
+            info(table, "Penjualan tersimpan, tetapi hutang gagal dicatat: ${e.message}. Catat manual di menu Hutang.")
+        }
         last = receiptBytes(sale)
         cart.clear(); paid.text = ""; refresh()
-        info(table, "Transaksi tersimpan. Kembalian: " + rp(money - sum))
+        info(table, if (credit) "Tersimpan. Sisa hutang: " + rp(sum - money) else "Transaksi tersimpan. Kembalian: " + rp(money - sum))
         printSafely(table, last!!)
     }
     input.addActionListener { add() }
     return JPanel(BorderLayout()).apply {
         add(row(JLabel("Scan barcode / nama produk, lalu Enter"), input, JLabel("Pelanggan"), who, JLabel("Cara bayar"), method), BorderLayout.NORTH)
         add(JScrollPane(table))
-        add(row(total, JLabel("Dibayar"), paid, button("Bayar & Cetak") { pay() },
+        add(row(total, JLabel("Dibayar"), paid, button("Bayar & Cetak") { pay() }, button("Hutang / Cicilan") { pay(true) },
             button("Ubah jumlah") {
                 val i = table.selectedRow
                 if (i >= 0) JOptionPane.showInputDialog(table, "Jumlah (0 = hapus)", cart[i].qty)?.toIntOrNull()?.let {
@@ -222,7 +236,7 @@ fun main() = SwingUtilities.invokeLater {
 fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
     val tiles = listOf("Transaksi" to "transaction", "Produk" to "product", "Pelanggan" to "customer", "Hutang" to "debt",
         "Scan Struk Pembelian" to "scan", "Arsip" to "archive_new", "Backup & Restore" to "backup", "Laporan" to "report",
-        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print")
+        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print")
     val grid = JPanel(GridLayout(0, 4, 14, 14)).apply { background = bg; border = BorderFactory.createEmptyBorder(20, 20, 20, 20) }
     tiles.forEach { (title, icon) ->
         val image = App::class.java.getResource(if (icon == "cash") "/more3d_cash.png" else "/home3d_$icon.png")?.let {
@@ -244,6 +258,7 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
                     "Laporan" -> show(::reportPage)
                     "Printer & Toko" -> printerDialog(frame)
                     "THR" -> show(::thrPage)
+                    "Pengeluaran Toko" -> show(::expensePage)
                     "Cetak Teks" -> show(::textPage)
                     "Backup & Restore" -> backupDialog(frame)
                     "Jenis Toko" -> storeTypeDialog(frame)

@@ -103,7 +103,7 @@ fun textPage(): JPanel {
     }
 }
 
-private val dataNames = listOf("products.tsv", "customers.tsv", "sales.txt", "debts.tsv", "thr_jenis.tsv", "thr_penerima.tsv")
+private val dataNames = listOf("products.tsv", "customers.tsv", "sales.txt", "debts.tsv", "thr_jenis.tsv", "thr_penerima.tsv", "expenses.tsv")
     .flatMap { listOf(it, "eceran_$it") }
 
 fun writeBackup(target: File) = ZipOutputStream(target.outputStream()).use { zip ->

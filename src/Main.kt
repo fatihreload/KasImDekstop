@@ -272,10 +272,10 @@ fun main() = SwingUtilities.invokeLater {
 fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
     val tiles = listOf("Transaksi" to "transaction", "Produk" to "product", "Pelanggan" to "customer", "Hutang" to "debt",
         "Scan Struk Pembelian" to "scan", "Arsip" to "archive_new", "Backup & Restore" to "backup", "Laporan" to "report",
-        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Cek Stok" to "product", "Stok Menipis" to "product", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print", "PIN Pemilik" to "customer")
+        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Cek Buka & Tutup Toko" to "check", "Cek Stok" to "product", "Stok Menipis" to "product", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print", "PIN Pemilik" to "customer")
     val grid = JPanel(GridLayout(0, 5, 12, 12)).apply { background = bg; border = BorderFactory.createEmptyBorder(20, 20, 20, 20) }
     tiles.forEach { (title, icon) ->
-        val image = App::class.java.getResource(if (icon == "cash") "/more3d_cash.png" else "/home3d_$icon.png")?.let {
+        val image = App::class.java.getResource(when (icon) { "cash" -> "/more3d_cash.png"; "check" -> "/btn3d_check.png"; else -> "/home3d_$icon.png" })?.let {
             ImageIcon(ImageIcon(it).image.getScaledInstance(72, 72, Image.SCALE_SMOOTH))
         }
         grid.add(JButton(title, image).apply {
@@ -294,6 +294,7 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
                     "Laporan" -> if (owner(frame)) show(::reportPage)
                     "Printer & Toko" -> printerDialog(frame)
                     "THR" -> show(::thrPage)
+                    "Cek Buka & Tutup Toko" -> checklistDialog(frame)
                     "Arsip" -> if (owner(frame)) show(::archivePage)
                     "Cek Stok" -> show { stockPage(false) }
                     "Stok Menipis" -> show { stockPage(true) }

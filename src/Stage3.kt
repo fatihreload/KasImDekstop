@@ -151,7 +151,7 @@ fun backupDialog(parent: Component) {
     val result = if (pick == 0) chooser.showSaveDialog(parent) else chooser.showOpenDialog(parent)
     if (result != JFileChooser.APPROVE_OPTION) return
     try {
-        if (pick == 0) { writeBackup(chooser.selectedFile); info(parent, "Backup tersimpan.") }
+        if (pick == 0) { writeBackup(chooser.selectedFile); remember("backup", today()); info(parent, "Backup tersimpan.") }
         else if (ask(parent, "Restore", "Data di PC akan diganti dengan isi backup. Lanjutkan?"))
             info(parent, "${restoreBackup(chooser.selectedFile)} file data dipulihkan.")
     } catch (e: Exception) { info(parent, "Gagal: ${e.message}") }

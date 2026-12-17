@@ -1,6 +1,7 @@
 import com.printerstruk.app.loyalty.*
 import com.printerstruk.app.printer.*
 import java.awt.Component
+import com.printerstruk.app.product.Product
 import javax.swing.*
 
 fun loyaltyDialog(parent: Component) {
@@ -55,4 +56,24 @@ fun codeDialog(parent: Component) {
         bytes(0x1D, 0x68, 80, 0x1D, 0x77, 2, 0x1D, 0x48, 2, 0x1D, 0x6B, 73, code.size) + code
     }
     printSafely(parent, bytes(0x1B, 0x40, 0x1B, 0x61, 1) + body + bytes(0x1B, 0x64, 4))
+}
+
+/** Hanya produk yang stoknya dihitung. Angka dalam satuan dasar. */
+fun stockPage(onlyLow: Boolean): JPanel {
+    val model = tableModel("Produk", "Stok", "Keterangan")
+    val table = JTable(model)
+    var shown = emptyList<Product>()
+    fun refresh() {
+        shown = products.filter { it.trackStock && (!onlyLow || it.stock <= 5) }.sortedBy { if (onlyLow) "%09d".format(it.stock) else it.name.lowercase() }
+        model.rowCount = 0
+        shown.forEach { model.addRow(arrayOf(it.name, it.stock, if (it.stock <= 0) "Habis" else if (it.stock <= 5) "Menipis" else "Aman")) }
+    }
+    refresh()
+    return page(table, button("Isi stok fisik") {
+        val p = shown.getOrNull(table.selectedRow) ?: return@button info(table, "Pilih produk dulu.")
+        val typed = JOptionPane.showInputDialog(table, "Jumlah stok ${p.name} saat ini", p.stock) ?: return@button
+        val count = typed.trim().toIntOrNull()?.takeIf { it >= 0 } ?: return@button info(table, "Stok harus angka 0 atau lebih.")
+        saveProducts(products.map { if (it.id == p.id) it.copy(stock = count) else it })
+        refresh()
+    })
 }

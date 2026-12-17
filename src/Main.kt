@@ -136,7 +136,8 @@ fun salePage(): JPanel {
     var last: ByteArray? = null
     val loyalty = LoyaltyStore(dir)
     val rules = loyalty.load()
-    val discount = JComboBox((listOf("Tanpa diskon") + rules.discounts.filter { rules.discountEnabled }.map { it.label(::rp) }).toTypedArray())
+    val discount = JComboBox((listOf("Tanpa diskon") + rules.discounts.filter { rules.discountEnabled }.map { it.label(::rp) } +
+        (if (rules.discountEnabled && rules.allowManualDiscount) listOf("Diskon manual...") else emptyList())).toTypedArray())
     val points = JTextField(5)
     val people = customers()
     val who = JComboBox((listOf("Umum") + people.map { it.name }).toTypedArray())
@@ -181,7 +182,13 @@ fun salePage(): JPanel {
         val member = people.getOrNull(who.selectedIndex - 1)
         val want = points.text.trim().ifEmpty { "0" }.toIntOrNull() ?: return info(table, "Poin harus angka.")
         val balance = LoyaltyCalc.balance(member?.id ?: 0L, sales.all(), loyalty.adjustments())
-        val price = LoyaltyCalc.price(gross, rules.discounts.filter { rules.discountEnabled }.getOrNull(discount.selectedIndex - 1),
+        var chosen = rules.discounts.filter { rules.discountEnabled }.getOrNull(discount.selectedIndex - 1)
+        if (discount.selectedItem == "Diskon manual...") {
+            val typed = JOptionPane.showInputDialog(table, "Potongan (Rp)") ?: return
+            val number = typed.trim().toLongOrNull()?.takeIf { it in 1..gross } ?: return info(table, "Potongan harus angka, maksimal ${rp(gross)}.")
+            chosen = Discount(0, "Diskon manual", DiscountType.NOMINAL, number)
+        }
+        val price = LoyaltyCalc.price(gross, chosen,
             want, balance, member != null, rules, ::rp)
         if (want > 0 && price.pointsUsed != want)
             return info(table, "Poin tidak bisa dipakai. Saldo $balance, minimal ${rules.minRedeem}, maksimal ${LoyaltyCalc.maxUsable(balance, gross - price.discount, rules)}.")
@@ -212,7 +219,7 @@ fun salePage(): JPanel {
             info(table, "Penjualan tersimpan, tetapi hutang gagal dicatat: ${e.message}. Catat manual di menu Hutang.")
         }
         last = receiptBytes(sale)
-        cart.clear(); paid.text = ""; points.text = ""; refresh()
+        cart.clear(); paid.text = ""; points.text = ""; discount.selectedIndex = 0; refresh()
         info(table, if (credit) "Tersimpan. Sisa hutang: " + rp(sum - money) else "Transaksi tersimpan. Kembalian: " + rp(money - sum))
         printSafely(table, last!!)
     }
@@ -251,8 +258,8 @@ fun main() = SwingUtilities.invokeLater {
 fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
     val tiles = listOf("Transaksi" to "transaction", "Produk" to "product", "Pelanggan" to "customer", "Hutang" to "debt",
         "Scan Struk Pembelian" to "scan", "Arsip" to "archive_new", "Backup & Restore" to "backup", "Laporan" to "report",
-        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print")
-    val grid = JPanel(GridLayout(0, 4, 14, 14)).apply { background = bg; border = BorderFactory.createEmptyBorder(20, 20, 20, 20) }
+        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Cek Stok" to "product", "Stok Menipis" to "product", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print")
+    val grid = JPanel(GridLayout(0, 5, 12, 12)).apply { background = bg; border = BorderFactory.createEmptyBorder(20, 20, 20, 20) }
     tiles.forEach { (title, icon) ->
         val image = App::class.java.getResource(if (icon == "cash") "/more3d_cash.png" else "/home3d_$icon.png")?.let {
             ImageIcon(ImageIcon(it).image.getScaledInstance(72, 72, Image.SCALE_SMOOTH))
@@ -273,6 +280,8 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
                     "Laporan" -> show(::reportPage)
                     "Printer & Toko" -> printerDialog(frame)
                     "THR" -> show(::thrPage)
+                    "Cek Stok" -> show { stockPage(false) }
+                    "Stok Menipis" -> show { stockPage(true) }
                     "Poin & Diskon" -> loyaltyDialog(frame)
                     "QR / Barcode" -> codeDialog(frame)
                     "Pengeluaran Toko" -> show(::expensePage)

@@ -2,6 +2,7 @@ import com.printerstruk.app.printer.*
 import com.printerstruk.app.product.*
 import com.printerstruk.app.receipt.*
 import com.printerstruk.app.sales.*
+import com.printerstruk.app.store.StoreType
 import java.awt.*
 import java.io.File
 import java.text.SimpleDateFormat
@@ -15,9 +16,13 @@ import javax.swing.table.DefaultTableModel
 const val ACTIVATION_ENABLED = false
 
 val dir = File(System.getenv("APPDATA") ?: System.getProperty("user.home"), "KasIm").apply { mkdirs() }
-val productFile = File(dir, "products.tsv") // format sama dengan APK (toko grosir)
 val settings = Properties().apply { File(dir, "settings.txt").takeIf { it.exists() }?.reader()?.use { load(it) } }
-var products = if (productFile.exists()) ProductCodec.decode(productFile.readText()) else emptyList()
+val productFile get() = StoreType.dataFile(dir, "products.tsv") // format sama dengan APK
+fun loadProducts() = if (productFile.exists()) ProductCodec.decode(productFile.readText()) else emptyList()
+var products = run {
+    StoreType.current = settings.getProperty("type", StoreType.GROSIR)
+    loadProducts()
+}
 val bg = Color(0x24, 0x24, 0x3A)
 
 fun saveProducts(list: List<Product>) {
@@ -217,10 +222,10 @@ fun main() = SwingUtilities.invokeLater {
 fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
     val tiles = listOf("Transaksi" to "transaction", "Produk" to "product", "Pelanggan" to "customer", "Hutang" to "debt",
         "Scan Struk Pembelian" to "scan", "Arsip" to "archive_new", "Backup & Restore" to "backup", "Laporan" to "report",
-        "Riwayat" to "history", "Cetak Teks" to "print", "Printer & Toko" to "print")
+        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print")
     val grid = JPanel(GridLayout(0, 4, 14, 14)).apply { background = bg; border = BorderFactory.createEmptyBorder(20, 20, 20, 20) }
     tiles.forEach { (title, icon) ->
-        val image = App::class.java.getResource("/home3d_$icon.png")?.let {
+        val image = App::class.java.getResource(if (icon == "cash") "/more3d_cash.png" else "/home3d_$icon.png")?.let {
             ImageIcon(ImageIcon(it).image.getScaledInstance(72, 72, Image.SCALE_SMOOTH))
         }
         grid.add(JButton(title, image).apply {
@@ -238,7 +243,11 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
                     "Riwayat" -> show(::historyPage)
                     "Laporan" -> show(::reportPage)
                     "Printer & Toko" -> printerDialog(frame)
-                    else -> info(frame, "$title dibuat pada tahap berikutnya.")
+                    "THR" -> show(::thrPage)
+                    "Cetak Teks" -> show(::textPage)
+                    "Backup & Restore" -> backupDialog(frame)
+                    "Jenis Toko" -> storeTypeDialog(frame)
+                    else -> info(frame, "$title belum tersedia di versi desktop.")
                 }
             }
         })

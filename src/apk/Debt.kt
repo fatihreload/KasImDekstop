@@ -18,7 +18,7 @@ data class Debt(val id: Long, val customerId: Long, val customerName: String, va
 }
 
 class DebtStore(private val dir: File) {
-    private val file: File get() = File(dir, "debts.tsv")
+    private val file: File get() = StoreType.dataFile(dir, "debts.tsv")
     private val lock = Any()
     private fun enc(s: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(s.toByteArray(Charsets.UTF_8))
     private fun dec(s: String) = runCatching { String(Base64.getUrlDecoder().decode(s), Charsets.UTF_8) }.getOrDefault("")

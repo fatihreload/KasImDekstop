@@ -2,14 +2,15 @@ import com.printerstruk.app.customer.*
 import com.printerstruk.app.debt.*
 import com.printerstruk.app.receipt.*
 import com.printerstruk.app.sales.*
+import com.printerstruk.app.store.StoreType
 import java.awt.*
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import javax.swing.*
 
-val customerFile = File(dir, "customers.tsv")
-val sales = SaleStore { File(dir, "sales.txt") }
+val customerFile get() = StoreType.dataFile(dir, "customers.tsv")
+val sales get() = SaleStore { StoreType.dataFile(dir, "sales.txt") }
 val debts = DebtStore(dir)
 fun customers() = if (customerFile.exists()) CustomerCodec.decode(customerFile.readText()) else emptyList()
 fun saveCustomers(list: List<Customer>) {

@@ -107,7 +107,7 @@ fun textPage(): JPanel {
 
 private val photoName = Regex("\\d+\\.jpg")
 
-private val dataNames = listOf("products.tsv", "customers.tsv", "sales.txt", "debts.tsv", "thr_jenis.tsv", "thr_penerima.tsv", "expenses.tsv", "loyalty_settings.tsv", "point_adjust.tsv")
+private val dataNames = listOf("products.tsv", "customers.tsv", "sales.txt", "debts.tsv", "thr_jenis.tsv", "thr_penerima.tsv", "expenses.tsv", "loyalty_settings.tsv", "point_adjust.tsv", "cash_float.tsv")
     .flatMap { listOf(it, "eceran_$it") }
 
 fun writeBackup(target: File) = ZipOutputStream(target.outputStream()).use { zip ->

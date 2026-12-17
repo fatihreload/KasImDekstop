@@ -294,7 +294,7 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
                     "Laporan" -> if (owner(frame)) show(::reportPage)
                     "Printer & Toko" -> printerDialog(frame)
                     "THR" -> show(::thrPage)
-                    "Cek Buka & Tutup Toko" -> checklistDialog(frame)
+                    "Cek Buka & Tutup Toko" -> { checklistDialog(frame); home(frame, show) }
                     "Arsip" -> if (owner(frame)) show(::archivePage)
                     "Cek Stok" -> show { stockPage(false) }
                     "Stok Menipis" -> show { stockPage(true) }
@@ -310,6 +310,13 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
             }
         })
     }
-    frame.contentPane = grid
+    val cash = runCatching { rp(cashInDrawer()) }.getOrDefault("tidak terbaca")
+    frame.contentPane = JPanel(BorderLayout()).apply {
+        add(JLabel("Kas Kasir: $cash  (perkiraan uang di laci)", SwingConstants.CENTER).apply {
+            isOpaque = true; background = Color(0x17, 0x3A, 0x9E); foreground = Color.WHITE
+            font = font.deriveFont(Font.BOLD, 22f); border = BorderFactory.createEmptyBorder(14, 14, 14, 14)
+        }, BorderLayout.NORTH)
+        add(grid)
+    }
     frame.revalidate()
 }

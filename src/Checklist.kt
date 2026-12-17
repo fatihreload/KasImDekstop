@@ -23,8 +23,8 @@ fun checklistDialog(parent: Component) {
             Check(low == 0, "Stok menipis / habis", if (low == 0) "Semua stok aman" else "$low produk menipis atau habis"),
             Check(settings.getProperty("target", "").isNotBlank(), "Printer", settings.getProperty("target", "").ifBlank { "Belum dipilih" })
         )
-        val cash = settings.getProperty("cash-${today()}")
-        if (phase == 0) items.add(0, Check(cash != null, "Modal kas hari ini", cash?.let { rp(it.toLong()) } ?: "Belum diisi"))
+        val cash = cashFloats.get(today())?.opening
+        if (phase == 0) items.add(0, Check(cash != null, "Modal kas hari ini", cash?.let { rp(it) } ?: "Belum diisi"))
         else {
             items.add(0, Check(checked, "Cek stok akhir hari", if (checked) "Sudah ada stok yang dicek" else "Belum dicek"))
             items.add(Check(settings.getProperty("backup") == today(), "Backup hari ini",
@@ -37,8 +37,9 @@ fun checklistDialog(parent: Component) {
         when (options.getOrNull(pick)) {
             "Isi modal kas" -> {
                 val typed = JOptionPane.showInputDialog(parent, "Modal kas (Rp)", cash ?: "") ?: continue
+                if (!owner(parent)) continue
                 val value = typed.trim().toLongOrNull()?.takeIf { it >= 0 }
-                if (value == null) info(parent, "Modal harus angka.") else remember("cash-${today()}", value.toString())
+                if (value == null) info(parent, "Modal harus angka.") else cashFloats.saveOpening(today(), value, "", "")
             }
             other -> phase = 1 - phase
             else -> return

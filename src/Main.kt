@@ -114,10 +114,11 @@ fun productPage(): JPanel {
     search.addCaretListener { refresh() }
     refresh()
     return JPanel(BorderLayout()).apply {
-        add(row(JLabel("Cari"), search, button("Tambah") { edit(null) },
-            button("Ubah") { shown.getOrNull(table.selectedRow)?.let { edit(it) } },
+        add(row(JLabel("Cari"), search, button("Tambah") { if (owner(table)) edit(null) },
+            button("Ubah") { shown.getOrNull(table.selectedRow)?.let { if (owner(table)) edit(it) } },
             button("Hapus") {
                 val p = shown.getOrNull(table.selectedRow) ?: return@button
+                if (!owner(table)) return@button
                 if (JOptionPane.showConfirmDialog(table, "Hapus ${p.name}?", "Hapus", JOptionPane.YES_NO_OPTION) == 0) {
                     saveProducts(products.filter { it.id != p.id }); refresh()
                 }
@@ -184,6 +185,7 @@ fun salePage(): JPanel {
         val balance = LoyaltyCalc.balance(member?.id ?: 0L, sales.all(), loyalty.adjustments())
         var chosen = rules.discounts.filter { rules.discountEnabled }.getOrNull(discount.selectedIndex - 1)
         if (discount.selectedItem == "Diskon manual...") {
+            if (!owner(table)) return
             val typed = JOptionPane.showInputDialog(table, "Potongan (Rp)") ?: return
             val number = typed.trim().toLongOrNull()?.takeIf { it in 1..gross } ?: return info(table, "Potongan harus angka, maksimal ${rp(gross)}.")
             chosen = Discount(0, "Diskon manual", DiscountType.NOMINAL, number)
@@ -258,7 +260,7 @@ fun main() = SwingUtilities.invokeLater {
 fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
     val tiles = listOf("Transaksi" to "transaction", "Produk" to "product", "Pelanggan" to "customer", "Hutang" to "debt",
         "Scan Struk Pembelian" to "scan", "Arsip" to "archive_new", "Backup & Restore" to "backup", "Laporan" to "report",
-        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Cek Stok" to "product", "Stok Menipis" to "product", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print")
+        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Cek Stok" to "product", "Stok Menipis" to "product", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print", "PIN Pemilik" to "customer")
     val grid = JPanel(GridLayout(0, 5, 12, 12)).apply { background = bg; border = BorderFactory.createEmptyBorder(20, 20, 20, 20) }
     tiles.forEach { (title, icon) ->
         val image = App::class.java.getResource(if (icon == "cash") "/more3d_cash.png" else "/home3d_$icon.png")?.let {
@@ -277,17 +279,18 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
                     "Pelanggan" -> show(::customerPage)
                     "Hutang" -> show(::debtPage)
                     "Riwayat" -> show(::historyPage)
-                    "Laporan" -> show(::reportPage)
+                    "Laporan" -> if (owner(frame)) show(::reportPage)
                     "Printer & Toko" -> printerDialog(frame)
                     "THR" -> show(::thrPage)
                     "Cek Stok" -> show { stockPage(false) }
                     "Stok Menipis" -> show { stockPage(true) }
-                    "Poin & Diskon" -> loyaltyDialog(frame)
+                    "Poin & Diskon" -> if (owner(frame)) loyaltyDialog(frame)
                     "QR / Barcode" -> codeDialog(frame)
                     "Pengeluaran Toko" -> show(::expensePage)
                     "Cetak Teks" -> show(::textPage)
-                    "Backup & Restore" -> backupDialog(frame)
-                    "Jenis Toko" -> storeTypeDialog(frame)
+                    "Backup & Restore" -> if (owner(frame)) backupDialog(frame)
+                    "Jenis Toko" -> if (owner(frame)) storeTypeDialog(frame)
+                    "PIN Pemilik" -> pinDialog(frame)
                     else -> info(frame, "$title belum tersedia di versi desktop.")
                 }
             }

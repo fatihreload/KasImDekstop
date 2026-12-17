@@ -71,6 +71,7 @@ fun stockPage(onlyLow: Boolean): JPanel {
     refresh()
     return page(table, button("Isi stok fisik") {
         val p = shown.getOrNull(table.selectedRow) ?: return@button info(table, "Pilih produk dulu.")
+        if (!owner(table)) return@button
         val typed = JOptionPane.showInputDialog(table, "Jumlah stok ${p.name} saat ini", p.stock) ?: return@button
         val count = typed.trim().toIntOrNull()?.takeIf { it >= 0 } ?: return@button info(table, "Stok harus angka 0 atau lebih.")
         saveProducts(products.map { if (it.id == p.id) it.copy(stock = count) else it })

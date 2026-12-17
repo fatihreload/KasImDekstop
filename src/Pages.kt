@@ -57,6 +57,7 @@ fun customerPage(): JPanel {
         button("Ubah") { shown.getOrNull(table.selectedRow)?.let { edit(it) } },
         button("Hapus") {
             val c = shown.getOrNull(table.selectedRow) ?: return@button
+            if (!owner(table)) return@button
             if (ask(table, "Hapus", "Hapus ${c.name}?")) { saveCustomers(customers().filter { it.id != c.id }); refresh() }
         })
 }
@@ -94,6 +95,7 @@ fun debtPage(): JPanel {
     }, button("Hapus Lunas") {
         val d = shown.getOrNull(table.selectedRow) ?: return@button
         if (!d.isPaid) return@button info(table, "Hanya hutang lunas yang bisa dihapus.")
+        if (!owner(table)) return@button
         if (ask(table, "Hapus", "Hapus hutang lunas ${d.customerName}?")) { debts.deletePaid(d.id); refresh() }
     })
 }
@@ -163,6 +165,7 @@ fun expensePage(): JPanel {
         refresh()
     }, button("Hapus") {
         val e = shown.getOrNull(table.selectedRow) ?: return@button
+        if (!owner(table)) return@button
         if (ask(table, "Hapus", "Hapus pengeluaran ${rp(e.amount)}?")) { store.delete(e.id); refresh() }
     })
 }

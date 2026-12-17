@@ -71,6 +71,7 @@ fun thrPage(): JPanel {
     }, button("Hapus Jenis") {
         val types = thr.programs()
         if (types.isEmpty()) return@button
+        if (!owner(table)) return@button
         val box = JComboBox(types.map { it.title }.toTypedArray())
         if (!ask(table, "Hapus Jenis THR", "Jenis beserta ceklisnya akan dihapus", box)) return@button
         val id = types[box.selectedIndex].id
@@ -87,6 +88,7 @@ fun thrPage(): JPanel {
         refresh()
     }, button("Hapus THR") {
         val person = selected() ?: return@button
+        if (!owner(table)) return@button
         if (!ask(table, "Hapus", "Hapus catatan THR ${person.name}?")) return@button
         thr.saveRecipients(thr.recipients().filterNot { thrSame(it, person) })
         refresh()

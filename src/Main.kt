@@ -78,67 +78,6 @@ fun receipt(data: ReceiptData): ByteArray {
     return b.feed(4).build()
 }
 
-fun productPage(): JPanel {
-    val model = object : DefaultTableModel(arrayOf("Nama", "Harga", "Modal", "Barcode", "Stok", "Foto"), 0) {
-        override fun isCellEditable(r: Int, c: Int) = false
-        override fun getColumnClass(c: Int): Class<*> = if (c == 5) Icon::class.java else Any::class.java
-    }
-    val table = JTable(model).apply { rowHeight = 52 }
-    val search = JTextField(25)
-    var shown = emptyList<Product>()
-    fun refresh() {
-        shown = products.filter { it.name.contains(search.text, true) || it.barcode.contains(search.text) }
-        model.rowCount = 0
-        shown.forEach { model.addRow(arrayOf(it.name, rp(it.price), rp(it.cost), it.barcode, if (it.trackStock) it.stock else "-", thumbnail(it.id))) }
-    }
-    fun edit(old: Product?) {
-        val name = JTextField(old?.name ?: "")
-        val price = JTextField(old?.price?.toString() ?: "")
-        val cost = JTextField(old?.cost?.toString() ?: "")
-        val code = JTextField(old?.barcode ?: "")
-        val stock = JTextField(if (old?.trackStock == true) old.stock.toString() else "")
-        val form = arrayOf<Any>("Nama", name, "Harga jual", price, "Modal", cost, "Barcode", code, "Stok (kosong = tidak dihitung)", stock)
-        while (JOptionPane.showConfirmDialog(table, form, "Produk", JOptionPane.OK_CANCEL_OPTION) == 0) {
-            val p = price.text.trim().toLongOrNull()
-            val s = stock.text.trim()
-            val c = cost.text.trim().ifEmpty { "0" }.toLongOrNull()
-            if (name.text.isBlank() || p == null || c == null || (s.isNotEmpty() && s.toIntOrNull() == null)) {
-                info(table, "Isi nama, dan gunakan angka saja untuk harga, modal, dan stok.")
-                continue
-            }
-            val base = old ?: Product((products.maxOfOrNull { it.id } ?: 0L) + 1, "", 0L)
-            val new = base.copy(name = name.text.trim(), price = p, cost = c, barcode = code.text.trim(),
-                trackStock = s.isNotEmpty(), stock = s.toIntOrNull() ?: 0)
-            saveProducts(products.filter { it.id != new.id } + new)
-            refresh()
-            break
-        }
-    }
-    search.addCaretListener { refresh() }
-    refresh()
-    return JPanel(BorderLayout()).apply {
-        add(row(JLabel("Cari"), search, button("Tambah") { if (owner(table)) edit(null) },
-            button("Ubah") { shown.getOrNull(table.selectedRow)?.let { if (owner(table)) edit(it) } },
-            button("Hapus") {
-                val p = shown.getOrNull(table.selectedRow) ?: return@button
-                if (!owner(table)) return@button
-                if (JOptionPane.showConfirmDialog(table, "Hapus ${p.name}?", "Hapus", JOptionPane.YES_NO_OPTION) == 0) {
-                    saveProducts(products.filter { it.id != p.id }); photoFile(p.id).delete(); refresh()
-                }
-            }, button("Pilih Foto") {
-                val p = shown.getOrNull(table.selectedRow) ?: return@button info(table, "Pilih produk dulu.")
-                if (owner(table)) { choosePhoto(table, p.id); refresh() }
-            }, button("Putar Foto") {
-                val p = shown.getOrNull(table.selectedRow) ?: return@button
-                if (owner(table)) { runCatching { rotatePhoto(p.id) }.onFailure { info(table, "Gagal memutar foto.") }; refresh() }
-            }, button("Hapus Foto") {
-                val p = shown.getOrNull(table.selectedRow) ?: return@button
-                if (owner(table) && ask(table, "Hapus Foto", "Hapus foto ${p.name}?")) { photoFile(p.id).delete(); refresh() }
-            }), BorderLayout.NORTH)
-        add(JScrollPane(table))
-    }
-}
-
 fun salePage(): JPanel {
     val cart = mutableListOf<ReceiptItem>()
     val model = tableModel("Barang", "Jumlah", "Harga", "Subtotal")
@@ -181,11 +120,13 @@ fun salePage(): JPanel {
             units.getOrNull(labels.indexOf(pick)) ?: return
         }
         val unitQty = unit?.unitQty ?: 1
+        if ((ExpiryOps.daysLeft(p) ?: 1) < 0) info(table, "Perhatian: ${p.name} sudah kedaluwarsa.")
         val label = if (units.size > 1) "${p.name} (${unit?.label})" else p.name
         val i = cart.indexOfFirst { it.productId == p.id && it.unitQty == unitQty }
         if (i >= 0) cart[i] = cart[i].copy(qty = cart[i].qty + 1)
-        else cart.add(ReceiptItem(label, 1, unit?.price ?: p.price, unit?.cost ?: p.cost, p.id, unitQty,
-            bundleQty = p.bandingQty, bundlePrice = p.bandingPrice))
+        else cart.add(ReceiptItem(label, 1, p.priceForUnit(unitQty, unit?.price ?: p.price), unit?.cost ?: p.cost, p.id, unitQty,
+            bundleQty = if (unitQty <= 1 && p.hasBanding) p.bandingQty else 0,
+            bundlePrice = if (unitQty <= 1 && p.hasBanding) p.bandingPrice else 0L))
         input.text = ""
         refresh()
     }

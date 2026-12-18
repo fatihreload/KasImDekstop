@@ -5,7 +5,6 @@ import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO
 import javax.swing.*
-import javax.swing.filechooser.FileNameExtensionFilter
 
 /** Sama dengan APK: product_images/<id produk>.jpg */
 val imageDir get() = File(dir, "product_images").apply { mkdirs() }
@@ -31,11 +30,9 @@ private fun scaled(source: BufferedImage, max: Int, turn: Boolean = false): Buff
     return out
 }
 
-fun choosePhoto(parent: Component, id: Long) {
-    val chooser = JFileChooser().apply { fileFilter = FileNameExtensionFilter("Gambar (jpg, png)", "jpg", "jpeg", "png") }
-    if (chooser.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION) return
+fun savePhoto(parent: Component, source: File, id: Long) {
     try {
-        val image = ImageIO.read(chooser.selectedFile) ?: return info(parent, "File bukan gambar yang didukung.")
+        val image = ImageIO.read(source) ?: return info(parent, "File bukan gambar yang didukung.")
         ImageIO.write(scaled(image, 600), "jpg", photoFile(id))
     } catch (e: Exception) { info(parent, "Gagal menyimpan foto: ${e.message}") }
 }

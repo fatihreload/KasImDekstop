@@ -60,7 +60,7 @@ fun productForm(parent: Component, old: Product?): Boolean {
     })
 
     val scroll = JScrollPane(panel).apply { preferredSize = Dimension(620, 480); verticalScrollBar.unitIncrement = 16 }
-    while (ask(parent, "Produk", scroll)) {
+    while (ask(parent, "Produk - Toko ${StoreType.displayName}", scroll)) {
         var bad = false
         fun read(f: JTextField?, keep: Long): Long {
             if (f == null) return keep

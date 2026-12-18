@@ -213,13 +213,14 @@ fun main() = SwingUtilities.invokeLater {
 fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
     val tiles = listOf("Transaksi" to "transaction", "Produk" to "product", "Pelanggan" to "customer", "Hutang" to "debt",
         "Scan Struk Pembelian" to "scan", "Arsip" to "archive_new", "Backup & Restore" to "backup", "Laporan" to "report",
-        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Cek Buka & Tutup Toko" to "check", "Cek Stok" to "product", "Stok Menipis" to "product", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print", "PIN Pemilik" to "customer")
+        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Cetak Gambar" to "print", "Nama Toko" to "print", "Panduan Penggunaan" to "history", "WhatsApp Fatih" to "customer", "TikTok Fatih" to "customer", "Cek Buka & Tutup Toko" to "check", "Cek Stok" to "product", "Peringatan Stok" to "product", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print", "PIN Pemilik" to "customer")
     val grid = JPanel(GridLayout(0, 5, 12, 12)).apply { background = bg; border = BorderFactory.createEmptyBorder(20, 20, 20, 20) }
     tiles.forEach { (title, icon) ->
         val image = App::class.java.getResource(when (icon) { "cash" -> "/more3d_cash.png"; "check" -> "/btn3d_check.png"; else -> "/home3d_$icon.png" })?.let {
             ImageIcon(ImageIcon(it).image.getScaledInstance(72, 72, Image.SCALE_SMOOTH))
         }
-        grid.add(JButton(title, image).apply {
+        // Seperti di APK: tombol ini menampilkan jenis toko yang sedang aktif.
+        grid.add(JButton(if (title == "Jenis Toko") "Toko ${StoreType.displayName}" else title, image).apply {
             verticalTextPosition = SwingConstants.BOTTOM
             horizontalTextPosition = SwingConstants.CENTER
             background = Color(0x1C, 0x23, 0x31); foreground = Color.WHITE
@@ -235,16 +236,21 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
                     "Laporan" -> if (owner(frame)) show(::reportPage)
                     "Printer & Toko" -> printerDialog(frame)
                     "THR" -> show(::thrPage)
+                    "Cetak Gambar" -> imagePrintDialog(frame)
+                    "Nama Toko" -> storeNameDialog(frame)
+                    "Panduan Penggunaan" -> guideDialog(frame)
+                    "WhatsApp Fatih" -> openLink(frame, "https://wa.me/6289643667444")
+                    "TikTok Fatih" -> openLink(frame, "https://www.tiktok.com/@fatihreload")
                     "Cek Buka & Tutup Toko" -> { checklistDialog(frame); home(frame, show) }
                     "Arsip" -> if (owner(frame)) show(::archivePage)
                     "Cek Stok" -> show { stockPage(false) }
-                    "Stok Menipis" -> show { stockPage(true) }
+                    "Peringatan Stok" -> show { stockPage(true) }
                     "Poin & Diskon" -> if (owner(frame)) loyaltyDialog(frame)
                     "QR / Barcode" -> codeDialog(frame)
                     "Pengeluaran Toko" -> show(::expensePage)
                     "Cetak Teks" -> show(::textPage)
                     "Backup & Restore" -> if (owner(frame)) backupDialog(frame)
-                    "Jenis Toko" -> if (owner(frame)) storeTypeDialog(frame)
+                    "Jenis Toko" -> if (owner(frame)) { storeTypeDialog(frame); home(frame, show) }
                     "PIN Pemilik" -> pinDialog(frame)
                     else -> info(frame, "$title belum tersedia di versi desktop.")
                 }

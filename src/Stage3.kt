@@ -159,9 +159,10 @@ fun backupDialog(parent: Component) {
 
 fun storeTypeDialog(parent: Component) {
     val box = JComboBox(arrayOf("Grosir", "Eceran")).apply { selectedIndex = if (StoreType.isGrosir) 0 else 1 }
-    if (!ask(parent, "Jenis Toko", "Data grosir dan eceran terpisah", box)) return
+    if (!ask(parent, "Jenis Toko", "Sekarang: ${StoreType.displayName}. Data grosir dan eceran terpisah", box)) return
     StoreType.current = if (box.selectedIndex == 0) StoreType.GROSIR else StoreType.ECERAN
     settings["type"] = StoreType.current
     File(dir, "settings.txt").writer().use { settings.store(it, null) }
     products = loadProducts()
+    info(parent, "Jenis toko sekarang: ${StoreType.displayName}")
 }

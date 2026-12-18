@@ -35,7 +35,7 @@ fun saveProducts(list: List<Product>) {
     products = list
 }
 fun rp(v: Long) = "Rp " + ReceiptFormatter.rupiah(v)
-fun info(parent: Component, text: String) = JOptionPane.showMessageDialog(parent, text)
+fun info(parent: Component?, text: String) = JOptionPane.showMessageDialog(parent, text)
 fun button(text: String, action: () -> Unit) = JButton(text).apply { addActionListener { action() } }
 fun row(vararg c: Component) = JPanel(FlowLayout()).apply { c.forEach { add(it) } }
 fun tableModel(vararg cols: String) = object : DefaultTableModel(cols, 0) {
@@ -202,6 +202,11 @@ fun salePage(): JPanel {
 object App
 
 fun main() = SwingUtilities.invokeLater {
+    if (settings.getProperty("lock-start") == "1" && settings.getProperty("pin") != null) {
+        var unlocked = false
+        for (attempt in 1..3) if (!unlocked && owner(null)) unlocked = true
+        if (!unlocked) System.exit(0)
+    }
     val frame = JFrame("KasIm Kasir Pintar")
     fun show(page: () -> JPanel) {
         val back = row(button("‹ Beranda") { home(frame, ::show) })
@@ -216,10 +221,12 @@ fun main() = SwingUtilities.invokeLater {
     startReminders(frame)
 }
 
-fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
-    val tiles = listOf("Transaksi" to "transaction", "Produk" to "product", "Pelanggan" to "customer", "Hutang" to "debt",
+val homeTiles = listOf("Transaksi" to "transaction", "Produk" to "product", "Pelanggan" to "customer", "Hutang" to "debt",
         "Scan Struk Pembelian" to "scan", "Arsip" to "archive_new", "Backup & Restore" to "backup", "Laporan" to "report",
-        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Logo Toko" to "print", "Latar Belakang" to "backup", "Pesanan Nanti" to "product", "Scan Barcode Stok Masuk" to "scan", "Jadwal Toko & Pengingat" to "check", "Barang Hilang" to "product", "Retur Barang" to "product", "Hutang Supplier" to "debt", "Riwayat Stok" to "history", "Catatan Aktivitas" to "history", "Cetak Gambar" to "print", "Nama Toko" to "print", "Panduan Penggunaan" to "history", "WhatsApp Fatih" to "customer", "TikTok Fatih" to "customer", "Cek Buka & Tutup Toko" to "check", "Cek Stok" to "product", "Peringatan Stok" to "product", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print", "PIN Pemilik" to "customer")
+        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Keamanan & Kunci Menu" to "backup", "Logo Toko" to "print", "Latar Belakang" to "backup", "Pesanan Nanti" to "product", "Scan Barcode Stok Masuk" to "scan", "Jadwal Toko & Pengingat" to "check", "Barang Hilang" to "product", "Retur Barang" to "product", "Hutang Supplier" to "debt", "Riwayat Stok" to "history", "Catatan Aktivitas" to "history", "Cetak Gambar" to "print", "Nama Toko" to "print", "Panduan Penggunaan" to "history", "WhatsApp Fatih" to "customer", "TikTok Fatih" to "customer", "Cek Buka & Tutup Toko" to "check", "Cek Stok" to "product", "Peringatan Stok" to "product", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print", "PIN Pemilik" to "customer")
+
+fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
+    val tiles = homeTiles
     val grid = JPanel(GridLayout(0, 5, 12, 12)).apply { background = bg; isOpaque = !backgroundFile.exists(); border = BorderFactory.createEmptyBorder(20, 20, 20, 20) }
     tiles.forEach { (title, icon) ->
         val image = App::class.java.getResource(when (icon) { "cash" -> "/more3d_cash.png"; "check" -> "/btn3d_check.png"; else -> "/home3d_$icon.png" })?.let {
@@ -233,6 +240,7 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
             isContentAreaFilled = false; isOpaque = true
             border = BorderFactory.createLineBorder(Color(0x22, 0xA7, 0xC0), 2, true)
             addActionListener {
+                if (title in lockedMenus() && !owner(frame)) return@addActionListener
                 when (title) {
                     "Transaksi" -> show(::salePage)
                     "Produk" -> show(::productPage)
@@ -242,6 +250,7 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
                     "Laporan" -> if (owner(frame)) show(::reportPage)
                     "Printer & Toko" -> printerDialog(frame)
                     "THR" -> show(::thrPage)
+                    "Keamanan & Kunci Menu" -> securityDialog(frame)
                     "Logo Toko" -> logoDialog(frame)
                     "Latar Belakang" -> { backgroundDialog(frame); home(frame, show) }
                     "Pesanan Nanti" -> show(::ordersPage)

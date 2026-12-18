@@ -21,7 +21,7 @@ fun saveCustomers(list: List<Customer>) {
     tmp.delete()
 }
 fun day(time: Long): String = SimpleDateFormat("dd/MM/yyyy HH:mm").format(Date(time))
-fun ask(parent: Component, title: String, vararg form: Any) =
+fun ask(parent: Component?, title: String, vararg form: Any) =
     JOptionPane.showConfirmDialog(parent, form, title, JOptionPane.OK_CANCEL_OPTION) == 0
 fun page(table: JTable, vararg top: Component) = JPanel(BorderLayout()).apply {
     add(row(*top), BorderLayout.NORTH)

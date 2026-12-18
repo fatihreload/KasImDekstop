@@ -10,13 +10,13 @@ private fun hash(pin: String, salt: String): String = SecretKeyFactory.getInstan
     .generateSecret(PBEKeySpec(pin.toCharArray(), salt.toByteArray(), 120_000, 256)).encoded
     .joinToString("") { "%02x".format(it) }
 
-private fun askPin(parent: Component, label: String): String? {
+private fun askPin(parent: Component?, label: String): String? {
     val field = JPasswordField(10)
     return if (ask(parent, "PIN Pemilik", label, field)) String(field.password) else null
 }
 
 /** true bila PIN belum dibuat atau PIN yang diketik benar. */
-fun owner(parent: Component): Boolean {
+fun owner(parent: Component?): Boolean {
     val saved = settings.getProperty("pin") ?: return true
     val typed = askPin(parent, "Masukkan PIN pemilik") ?: return false
     if (hash(typed, settings.getProperty("salt", "")) == saved) return true

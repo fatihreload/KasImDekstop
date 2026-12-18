@@ -160,7 +160,7 @@ fun salePage(): JPanel {
             if (!ask(table, "Hutang / Cicilan", "${c.name} - total ${rp(sum)}, DP ${rp(money)}", "Jatuh tempo (opsional)", due)) return
         } else if (money == null || money < sum) return info(table, "Uang dibayar kurang atau bukan angka.")
         val now = Date()
-        var sale = sales.add(Sale(now.time, now.time, SimpleDateFormat("yyMMddHHmmss").format(now), "", if (credit) null else money, cart.toList(),
+        var sale = sales.add(Sale(now.time, now.time, SimpleDateFormat("yyMMddHHmmss").format(now), settings.getProperty("cashier", ""), if (credit) null else money, cart.toList(),
             c?.id ?: 0L, c?.name ?: "", price.discount, price.discountLabel, price.pointsUsed, price.pointsValue, price.pointsEarned,
             method = PayMethod.ALL[method.selectedIndex]))
         products.forEach { p ->
@@ -180,6 +180,7 @@ fun salePage(): JPanel {
         }
         last = receiptBytes(sale)
         cart.clear(); paid.text = ""; points.text = ""; discount.selectedIndex = 0; refresh()
+        speak(if (credit) "Total ${sum} rupiah. Sisa hutang ${sum - money} rupiah" else "Total ${sum} rupiah. Kembalian ${money - sum} rupiah")
         info(table, if (credit) "Tersimpan. Sisa hutang: " + rp(sum - money) else "Transaksi tersimpan. Kembalian: " + rp(money - sum))
         printSafely(table, last!!)
     }
@@ -232,7 +233,9 @@ val menuIcons = linkedMapOf(
     "Pesanan Nanti" to "more3d_pending", "Poin & Diskon" to "more3d_loyalty", "THR" to "more3d_cash", "Riwayat Stok" to "more3d_stock_history",
     "Catatan Aktivitas" to "more3d_activity_log", "Scan Barcode Stok Masuk" to "btn3d_barcode", "Nama Toko" to "more3d_store",
     "Logo Toko" to "btn3d_badge", "Latar Belakang" to "btn3d_sun", "PIN Pemilik" to "more3d_pin", "Keamanan & Kunci Menu" to "more3d_security",
-    "Panduan Penggunaan" to "more3d_document", "WhatsApp Fatih" to "more3d_whatsapp", "TikTok Fatih" to "more3d_tiktok"
+    "Panduan Penggunaan" to "more3d_document", "Modal Kas Harian" to "btn3d_wallet", "Scan Struk Pembelian" to "home3d_scan",
+    "Telegram" to "btn3d_send", "Upload Dokumen" to "btn3d_upload", "Cetak dari Chrome" to "more3d_web", "Asisten Suara Kasir" to "btn3d_phone",
+    "Manajemen Kasir" to "btn3d_user", "Kode Aktivasi" to "btn3d_lock", "WhatsApp Fatih" to "more3d_whatsapp", "TikTok Fatih" to "more3d_tiktok"
 )
 val homeTiles = menuIcons.map { it.key to it.value }
 
@@ -327,6 +330,14 @@ fun open(frame: JFrame, show: (() -> JPanel) -> Unit, title: String) {
                     "Backup & Restore" -> if (owner(frame)) backupDialog(frame)
                     "Jenis Toko" -> if (owner(frame)) { storeTypeDialog(frame); home(frame, show) }
                     "PIN Pemilik" -> pinDialog(frame)
+        "Modal Kas Harian" -> { cashDialog(frame); home(frame, show) }
+        "Scan Struk Pembelian" -> purchaseDialog(frame)
+        "Telegram" -> telegramDialog(frame)
+        "Upload Dokumen" -> documentDialog(frame)
+        "Cetak dari Chrome" -> chromeDialog(frame)
+        "Asisten Suara Kasir" -> voiceDialog(frame)
+        "Manajemen Kasir" -> cashierDialog(frame)
+        "Kode Aktivasi" -> activationInfo(frame)
         else -> info(frame, "$title belum tersedia di versi desktop.")
     }
 }

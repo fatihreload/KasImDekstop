@@ -221,27 +221,77 @@ fun main() = SwingUtilities.invokeLater {
     startReminders(frame)
 }
 
-val homeTiles = listOf("Transaksi" to "transaction", "Produk" to "product", "Pelanggan" to "customer", "Hutang" to "debt",
-        "Scan Struk Pembelian" to "scan", "Arsip" to "archive_new", "Backup & Restore" to "backup", "Laporan" to "report",
-        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Keamanan & Kunci Menu" to "backup", "Logo Toko" to "print", "Latar Belakang" to "backup", "Pesanan Nanti" to "product", "Scan Barcode Stok Masuk" to "scan", "Jadwal Toko & Pengingat" to "check", "Barang Hilang" to "product", "Retur Barang" to "product", "Hutang Supplier" to "debt", "Riwayat Stok" to "history", "Catatan Aktivitas" to "history", "Cetak Gambar" to "print", "Nama Toko" to "print", "Panduan Penggunaan" to "history", "WhatsApp Fatih" to "customer", "TikTok Fatih" to "customer", "Cek Buka & Tutup Toko" to "check", "Cek Stok" to "product", "Peringatan Stok" to "product", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print", "PIN Pemilik" to "customer")
+/** Ikon unik per menu (nama berkas di folder res). */
+val menuIcons = linkedMapOf(
+    "Transaksi" to "home3d_transaction", "Produk" to "home3d_product", "Pelanggan" to "home3d_customer", "Hutang" to "home3d_debt",
+    "Laporan" to "home3d_report", "Riwayat" to "home3d_history", "Pengeluaran Toko" to "more3d_expense", "Cek Stok" to "btn3d_box",
+    "Peringatan Stok" to "more3d_stock_alert", "Backup & Restore" to "home3d_backup", "Printer & Toko" to "more3d_printer",
+    "Arsip" to "home3d_archive_new", "Cetak Teks" to "home3d_print", "Jenis Toko" to "more3d_store_mode", "QR / Barcode" to "btn3d_qr",
+    "Barang Hilang" to "btn3d_box_add", "Retur Barang" to "more3d_return", "Cetak Gambar" to "btn3d_photo",
+    "Cek Buka & Tutup Toko" to "btn3d_check", "Jadwal Toko & Pengingat" to "btn3d_calendar", "Hutang Supplier" to "more3d_supplier_debt",
+    "Pesanan Nanti" to "more3d_pending", "Poin & Diskon" to "more3d_loyalty", "THR" to "more3d_cash", "Riwayat Stok" to "more3d_stock_history",
+    "Catatan Aktivitas" to "more3d_activity_log", "Scan Barcode Stok Masuk" to "btn3d_barcode", "Nama Toko" to "more3d_store",
+    "Logo Toko" to "btn3d_badge", "Latar Belakang" to "btn3d_sun", "PIN Pemilik" to "more3d_pin", "Keamanan & Kunci Menu" to "more3d_security",
+    "Panduan Penggunaan" to "more3d_document", "WhatsApp Fatih" to "more3d_whatsapp", "TikTok Fatih" to "more3d_tiktok"
+)
+val homeTiles = menuIcons.map { it.key to it.value }
 
-fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
-    val tiles = homeTiles
-    val grid = JPanel(GridLayout(0, 5, 12, 12)).apply { background = bg; isOpaque = !backgroundFile.exists(); border = BorderFactory.createEmptyBorder(20, 20, 20, 20) }
-    tiles.forEach { (title, icon) ->
-        val image = App::class.java.getResource(when (icon) { "cash" -> "/more3d_cash.png"; "check" -> "/btn3d_check.png"; else -> "/home3d_$icon.png" })?.let {
-            ImageIcon(ImageIcon(it).image.getScaledInstance(72, 72, Image.SCALE_SMOOTH))
+/** 11 menu utama; sisanya ada di Semua Menu. */
+val mainMenus = listOf("Transaksi", "Produk", "Pelanggan", "Hutang", "Laporan", "Riwayat", "Pengeluaran Toko", "Cek Stok",
+    "Peringatan Stok", "Backup & Restore", "Printer & Toko")
+const val ALL_MENUS = "Semua Menu"
+
+private val tilePalette = listOf(0x22A7C0, 0xC03DA8, 0x7C5CD6, 0x2FB86B, 0xC9A23C, 0x3D6FD6).map { Color(it) }
+private val iconCache = mutableMapOf<String, Image?>()
+
+private fun loadIcon(name: String): Image? = iconCache.getOrPut(name) {
+    App::class.java.getResource("/$name.png")?.let { javax.imageio.ImageIO.read(it) }
+}
+
+/** Kotak menu: ikon di atas, tulisan di bawah (maksimal 2 baris), digambar sendiri agar tidak terpotong. */
+class Tile(private val label: String, private val icon: String, private val accent: Color, private val action: () -> Unit) : JComponent() {
+    private var hover = false
+    init {
+        preferredSize = Dimension(190, 150)
+        cursor = Cursor.getPredefinedCursor(Cursor.HAND_CURSOR)
+        toolTipText = label
+        addMouseListener(object : java.awt.event.MouseAdapter() {
+            override fun mouseClicked(e: java.awt.event.MouseEvent) = action()
+            override fun mouseEntered(e: java.awt.event.MouseEvent) { hover = true; repaint() }
+            override fun mouseExited(e: java.awt.event.MouseEvent) { hover = false; repaint() }
+        })
+    }
+    override fun paintComponent(g0: Graphics) {
+        val g = g0.create() as Graphics2D
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+        g.color = if (hover) Color(0x26, 0x30, 0x44) else Color(0x1C, 0x23, 0x31)
+        g.fillRoundRect(1, 1, width - 3, height - 3, 28, 28)
+        g.color = accent; g.stroke = BasicStroke(2.5f)
+        g.drawRoundRect(1, 1, width - 3, height - 3, 28, 28)
+        val size = 64
+        g.font = font.deriveFont(Font.BOLD, 14f); g.color = Color.WHITE
+        val fm = g.fontMetrics
+        val words = label.split(" ")
+        val lines = mutableListOf(""); words.forEach { w ->
+            val next = if (lines.last().isEmpty()) w else lines.last() + " " + w
+            if (fm.stringWidth(next) <= width - 16 || lines.last().isEmpty()) lines[lines.lastIndex] = next else lines.add(w)
         }
-        // Seperti di APK: tombol ini menampilkan jenis toko yang sedang aktif.
-        grid.add(JButton(if (title == "Jenis Toko") "Toko ${StoreType.displayName}" else title, image).apply {
-            verticalTextPosition = SwingConstants.BOTTOM
-            horizontalTextPosition = SwingConstants.CENTER
-            background = Color(0x1C, 0x23, 0x31); foreground = Color.WHITE
-            isContentAreaFilled = false; isOpaque = true
-            border = BorderFactory.createLineBorder(Color(0x22, 0xA7, 0xC0), 2, true)
-            addActionListener {
-                if (title in lockedMenus() && !owner(frame)) return@addActionListener
-                when (title) {
+        val shownLines = lines.take(2).mapIndexed { i, t -> if (i == 1 && lines.size > 2) t.dropLast(1) + "…" else t }
+        val shown = shownLines
+        val block = size + 12 + shown.size * fm.height
+        val top = ((height - block) / 2).coerceAtLeast(8)
+        loadIcon(icon)?.let { g.drawImage(it, (width - size) / 2, top, size, size, null) }
+        var y = top + size + 12 + fm.ascent
+        shown.forEach { g.drawString(it, (width - fm.stringWidth(it)) / 2, y); y += fm.height }
+        g.dispose()
+    }
+}
+
+fun open(frame: JFrame, show: (() -> JPanel) -> Unit, title: String) {
+    if (title in lockedMenus() && !owner(frame)) return
+    when (title) {
                     "Transaksi" -> show(::salePage)
                     "Produk" -> show(::productPage)
                     "Pelanggan" -> show(::customerPage)
@@ -277,11 +327,33 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
                     "Backup & Restore" -> if (owner(frame)) backupDialog(frame)
                     "Jenis Toko" -> if (owner(frame)) { storeTypeDialog(frame); home(frame, show) }
                     "PIN Pemilik" -> pinDialog(frame)
-                    else -> info(frame, "$title belum tersedia di versi desktop.")
-                }
-            }
-        })
+        else -> info(frame, "$title belum tersedia di versi desktop.")
     }
+}
+
+private fun gridOf(frame: JFrame, show: (() -> JPanel) -> Unit, titles: List<String>, columns: Int, rows: Int = 0): JPanel =
+    JPanel(GridLayout(rows, columns, 14, 14)).apply {
+        background = bg; isOpaque = !backgroundFile.exists(); border = BorderFactory.createEmptyBorder(20, 20, 20, 20)
+        titles.forEachIndexed { i, title ->
+            val label = if (title == "Jenis Toko") "Toko ${StoreType.displayName}" else title
+            // Seperti di APK: tombol Jenis Toko menampilkan jenis toko yang sedang aktif.
+            val icon = if (title == ALL_MENUS) "btn3d_more" else menuIcons[title] ?: "btn3d_more"
+            add(Tile(label, icon, tilePalette[i % tilePalette.size]) {
+                if (title == ALL_MENUS) show { allMenusPage(frame, show) } else open(frame, show, title)
+            })
+        }
+    }
+
+fun allMenusPage(frame: JFrame, show: (() -> JPanel) -> Unit): JPanel {
+    val others = menuIcons.keys.filter { it !in mainMenus }
+    return JPanel(BorderLayout()).apply {
+        isOpaque = false
+        add(JScrollPane(gridOf(frame, show, others, 5)).apply { border = null; verticalScrollBar.unitIncrement = 24 })
+    }
+}
+
+fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
+    val grid = gridOf(frame, show, mainMenus + ALL_MENUS, 4, 3)
     val cash = runCatching { rp(cashInDrawer()) }.getOrDefault("tidak terbaca")
     frame.contentPane = BackgroundPanel().apply {
         add(JLabel("Kas Kasir: $cash  (perkiraan uang di laci)", SwingConstants.CENTER).apply {

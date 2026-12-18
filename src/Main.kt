@@ -74,6 +74,7 @@ fun printSafely(parent: Component, data: ByteArray) {
 }
 fun receipt(data: ReceiptData): ByteArray {
     val b = EscPosBuilder().init()
+    logoForReceipt()?.let { b.align(Align.CENTER).image(it) }
     ReceiptFormatter.format(data, paper().columns).forEach { b.align(it.align).bold(it.bold).size(it.size).line(it.text) }
     return b.feed(4).build()
 }
@@ -162,6 +163,10 @@ fun salePage(): JPanel {
         var sale = sales.add(Sale(now.time, now.time, SimpleDateFormat("yyMMddHHmmss").format(now), "", if (credit) null else money, cart.toList(),
             c?.id ?: 0L, c?.name ?: "", price.discount, price.discountLabel, price.pointsUsed, price.pointsValue, price.pointsEarned,
             method = PayMethod.ALL[method.selectedIndex]))
+        products.forEach { p ->
+            val sold = cart.filter { it.productId == p.id }.sumOf { it.qty * it.unitQty }
+            if (p.trackStock && sold > 0) runCatching { stockLog.add(p.id, p.name, "Penjualan", -sold, p.stock, (p.stock - sold).coerceAtLeast(0), sale.receiptNo) }
+        }
         saveProducts(products.map { p ->
             val sold = cart.filter { it.productId == p.id }.sumOf { it.qty * it.unitQty }
             if (p.trackStock && sold > 0) p.copy(stock = (p.stock - sold).coerceAtLeast(0)) else p
@@ -208,13 +213,14 @@ fun main() = SwingUtilities.invokeLater {
     frame.setLocationRelativeTo(null)
     frame.defaultCloseOperation = JFrame.EXIT_ON_CLOSE
     frame.isVisible = true
+    startReminders(frame)
 }
 
 fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
     val tiles = listOf("Transaksi" to "transaction", "Produk" to "product", "Pelanggan" to "customer", "Hutang" to "debt",
         "Scan Struk Pembelian" to "scan", "Arsip" to "archive_new", "Backup & Restore" to "backup", "Laporan" to "report",
-        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Cetak Gambar" to "print", "Nama Toko" to "print", "Panduan Penggunaan" to "history", "WhatsApp Fatih" to "customer", "TikTok Fatih" to "customer", "Cek Buka & Tutup Toko" to "check", "Cek Stok" to "product", "Peringatan Stok" to "product", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print", "PIN Pemilik" to "customer")
-    val grid = JPanel(GridLayout(0, 5, 12, 12)).apply { background = bg; border = BorderFactory.createEmptyBorder(20, 20, 20, 20) }
+        "Riwayat" to "history", "Cetak Teks" to "print", "THR" to "cash", "Logo Toko" to "print", "Latar Belakang" to "backup", "Pesanan Nanti" to "product", "Scan Barcode Stok Masuk" to "scan", "Jadwal Toko & Pengingat" to "check", "Barang Hilang" to "product", "Retur Barang" to "product", "Hutang Supplier" to "debt", "Riwayat Stok" to "history", "Catatan Aktivitas" to "history", "Cetak Gambar" to "print", "Nama Toko" to "print", "Panduan Penggunaan" to "history", "WhatsApp Fatih" to "customer", "TikTok Fatih" to "customer", "Cek Buka & Tutup Toko" to "check", "Cek Stok" to "product", "Peringatan Stok" to "product", "Poin & Diskon" to "customer", "QR / Barcode" to "print", "Pengeluaran Toko" to "cash", "Jenis Toko" to "product", "Printer & Toko" to "print", "PIN Pemilik" to "customer")
+    val grid = JPanel(GridLayout(0, 5, 12, 12)).apply { background = bg; isOpaque = !backgroundFile.exists(); border = BorderFactory.createEmptyBorder(20, 20, 20, 20) }
     tiles.forEach { (title, icon) ->
         val image = App::class.java.getResource(when (icon) { "cash" -> "/more3d_cash.png"; "check" -> "/btn3d_check.png"; else -> "/home3d_$icon.png" })?.let {
             ImageIcon(ImageIcon(it).image.getScaledInstance(72, 72, Image.SCALE_SMOOTH))
@@ -236,6 +242,16 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
                     "Laporan" -> if (owner(frame)) show(::reportPage)
                     "Printer & Toko" -> printerDialog(frame)
                     "THR" -> show(::thrPage)
+                    "Logo Toko" -> logoDialog(frame)
+                    "Latar Belakang" -> { backgroundDialog(frame); home(frame, show) }
+                    "Pesanan Nanti" -> show(::ordersPage)
+                    "Scan Barcode Stok Masuk" -> show(::restockPage)
+                    "Jadwal Toko & Pengingat" -> scheduleDialog(frame)
+                    "Barang Hilang" -> show(::lostPage)
+                    "Retur Barang" -> show(::returnPage)
+                    "Hutang Supplier" -> show(::supplierPage)
+                    "Riwayat Stok" -> show(::stockHistoryPage)
+                    "Catatan Aktivitas" -> if (owner(frame)) show(::activityPage)
                     "Cetak Gambar" -> imagePrintDialog(frame)
                     "Nama Toko" -> storeNameDialog(frame)
                     "Panduan Penggunaan" -> guideDialog(frame)
@@ -258,7 +274,7 @@ fun home(frame: JFrame, show: (() -> JPanel) -> Unit) {
         })
     }
     val cash = runCatching { rp(cashInDrawer()) }.getOrDefault("tidak terbaca")
-    frame.contentPane = JPanel(BorderLayout()).apply {
+    frame.contentPane = BackgroundPanel().apply {
         add(JLabel("Kas Kasir: $cash  (perkiraan uang di laci)", SwingConstants.CENTER).apply {
             isOpaque = true; background = Color(0x17, 0x3A, 0x9E); foreground = Color.WHITE
             font = font.deriveFont(Font.BOLD, 22f); border = BorderFactory.createEmptyBorder(14, 14, 14, 14)
